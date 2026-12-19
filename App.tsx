@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { GameMode, Player, TeamID, Position } from './types';
 import { Header } from './components/Header';
@@ -183,9 +182,11 @@ const App: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap'); body{background:#f4f3ed;color:#17251f;font-family:'DM Sans',sans-serif} header{background:rgba(250,249,245,.94)!important;border-bottom:1px solid #e4e6dc!important} header h1,header h2,main h1,main h2,main h3{font-family:'Space Grotesk',sans-serif;letter-spacing:-.035em} main{max-width:860px!important;padding-top:42px!important;padding-bottom:52px!important} .lineup-hero{position:relative;overflow:hidden;background:#173c30;color:#f6f5eb;border-radius:28px;padding:clamp(28px,6vw,52px);margin-bottom:26px;isolation:isolate} .lineup-hero:after{content:'';position:absolute;z-index:-1;width:270px;height:270px;right:-70px;bottom:-150px;border:1px solid rgba(209,235,104,.5);border-radius:50%;box-shadow:0 0 0 28px rgba(209,235,104,.04),0 0 0 58px rgba(209,235,104,.04)} .lineup-hero h1{font-size:clamp(2.2rem,7vw,4.2rem);line-height:.98;max-width:600px;margin:14px 0;color:#fbfaf3} .lineup-hero p{color:#cad7c8;max-width:540px;line-height:1.6;margin:0} .lineup-kicker{color:#d5eb72!important;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase} main section{background:#fffefa;border:1px solid #e6e7dc;border-radius:22px;padding:22px;box-shadow:0 8px 26px rgba(32,48,38,.045)} main section label{color:#46584e!important;letter-spacing:.09em!important} main input,main select{background:#f8f8f2!important;border:1px solid #dfe4d8!important;border-radius:14px!important} main input:focus,main select:focus{border-color:#4b795d!important;box-shadow:0 0 0 3px rgba(75,121,93,.13)!important} main button{transition:transform .18s ease,box-shadow .18s ease,background .18s ease} main button:not(:disabled):hover{transform:translateY(-1px)} footer{color:#829087!important;border-color:#e4e6dc!important} @media(max-width:640px){main{padding-left:16px!important;padding-right:16px!important;padding-top:24px!important}main section{padding:17px}.lineup-hero{border-radius:22px}}`}</style>
       <Header />
       
       <main className="flex-grow container mx-auto px-4 py-6 max-w-4xl">
+        {view === 'setup' && <section className="lineup-hero"><div className="lineup-kicker">La previa empieza aquí · 01</div><h1>Que ruede<br/>el balón.</h1><p>Junta a la gente, apunta cómo juega cada uno y deja que el reparto de equipos quede listo en un momento.</p></section>}
         {view === 'setup' ? (
           <SetupForm 
             playersData={playersData}
