@@ -17,8 +17,8 @@ const App: React.FC = () => {
   const [mode, setMode] = useState<GameMode>(GameMode.F5);
   const [team1, setTeam1] = useState<Player[]>([]);
   const [team2, setTeam2] = useState<Player[]>([]);
-  const [team1Color, setTeam1Color] = useState<string>('');
-  const [team2Color, setTeam2Color] = useState<string>('');
+  const [team1Color, setTeam1Color] = useState<string>('Blanco');
+  const [team2Color, setTeam2Color] = useState<string>('Negro');
   const [view, setView] = useState<'setup' | 'organize'>('setup');
   const [selectedPlayer, setSelectedPlayer] = useState<{ id: string; team: TeamID } | null>(null);
 
@@ -30,8 +30,8 @@ const App: React.FC = () => {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed.playersData)) setPlayersData(parsed.playersData);
         if (parsed.mode) setMode(parsed.mode);
-        if (parsed.team1Color) setTeam1Color(parsed.team1Color);
-        if (parsed.team2Color) setTeam2Color(parsed.team2Color);
+        setTeam1Color(parsed.team1Color || 'Blanco');
+        setTeam2Color(parsed.team2Color || 'Negro');
       } catch (e) {
         console.error("Failed to load saved state", e);
       }
@@ -186,7 +186,7 @@ const App: React.FC = () => {
       <Header />
       
       <main className="flex-grow container mx-auto px-4 py-6 max-w-4xl">
-        {view === 'setup' && <section className="lineup-hero"><div className="lineup-kicker">La previa empieza aquí · 01</div><h1>Que ruede<br/>el balón.</h1><p>Junta a la gente, apunta cómo juega cada uno y deja que el reparto de equipos quede listo en un momento.</p></section>}
+        {view === 'setup' && <section className="lineup-hero"><div className="lineup-kicker">La previa empieza aquí · 01</div><h1>Pega la lista del partido.</h1><p>Copia aquí quién se ha apuntado por WhatsApp. Detectamos los nombres y los configuramos uno a uno para montar los equipos.</p></section>}
         {view === 'setup' ? (
           <SetupForm 
             playersData={playersData}
