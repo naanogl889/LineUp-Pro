@@ -11,7 +11,7 @@ export const Header: React.FC = () => {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight">LineUp Pro</h1>
-            <p className="text-xs text-emerald-100/70">Arma tu partido en 30 segundos</p>
+            <p className="text-xs text-emerald-100/70">Equipos equilibrados. Partido listo.</p>
           </div>
         </div>
       </div>
