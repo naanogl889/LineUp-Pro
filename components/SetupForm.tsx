@@ -104,18 +104,34 @@ export const SetupForm: React.FC<SetupFormProps> = ({
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
     const pastedData = e.clipboardData.getData('text');
+    const ignoredLine = /^(?:📋\s*)?(?:lista|apuntados?|jugadores?|partido|hoy|confirmados?|nos vemos|quedan|faltan|campo|hora|ubicaci[oó]n)\b/i;
+    const seen = new Set<string>();
     const names = pastedData
-      .split(/[\n,]+/)
-      .map(n => n.trim())
-      .filter(n => n.length > 0);
-    
-    if (names.length > 1) {
-      setBatchQueue(names);
+      .replace(/\r/g, '')
+      .split(/[\n,;]+/)
+      .map(line => line
+        .replace(/^\s*\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*(?:[-–—·:]\s*)?/, '')
+        .replace(/^\s*(?:[-•▪◦]|\d{1,2}[.)])\s*/, '')
+        .replace(/[*_~]/g, '')
+        .replace(/^\s*(?:✅|☑️|⚽)\s*/u, '')
+        .replace(/\s*(?:✅|☑️|⚽)\s*$/u, '')
+        .trim())
+      .filter(name => name.length > 0 && !ignoredLine.test(name))
+      .filter(name => {
+        const key = name.toLocaleLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+    const newNames = names.filter(name => !playersData.some(p => p.name.toLocaleLowerCase() === name.toLocaleLowerCase()));
+    if (newNames.length > 1) {
+      setBatchQueue(newNames);
       setIsBatchMode(true);
       setCurrentRating(3);
       setCurrentPosition('N/A');
-    } else if (names.length === 1) {
-      setCurrentName(names[0]);
+    } else if (newNames.length === 1) {
+      setCurrentName(newNames[0]);
     }
   };
 
@@ -163,7 +179,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       <div className="bg-white rounded-3xl p-6 border-2 border-emerald-500 shadow-xl shadow-emerald-100 space-y-6 animate-in zoom-in-95 duration-300">
         <div className="flex justify-between items-center">
           <h3 className="text-xl font-black text-slate-800 uppercase tracking-tight">
-            Configurando Jugadores
+            Vamos uno a uno
           </h3>
           <span className="bg-emerald-100 text-emerald-700 px-3 py-1 rounded-full text-xs font-bold ring-1 ring-emerald-200">
             {batchQueue.length} restantes
@@ -265,7 +281,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
       <section className="space-y-4">
         <div className="flex justify-between items-center">
           <label className="block text-sm font-semibold text-slate-700 uppercase tracking-wider">
-            3. Jugadores
+            3. Pega la lista del partido
           </label>
           <div className="flex items-center gap-2">
             <span className={`text-xs font-bold px-3 py-1 rounded-full transition-all ${
@@ -278,6 +294,8 @@ export const SetupForm: React.FC<SetupFormProps> = ({
           </div>
         </div>
 
+        <p className="-mt-2 text-sm text-slate-500">Detectamos los nombres y después te preguntamos el nivel y la posición de cada jugador.</p>
+
         <div className="space-y-4">
           <div className="flex gap-2">
             <input
@@ -286,7 +304,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
               value={currentName}
               onChange={(e) => setCurrentName(e.target.value)}
               onPaste={handlePaste}
-              placeholder="escribe o pega una lista con los jugadores"
+              placeholder="Pega aquí la lista de WhatsApp o escribe un nombre"
               className="flex-grow py-4 px-5 rounded-2xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-0 transition-colors text-slate-700 text-lg shadow-sm placeholder:text-slate-300"
             />
           </div>
@@ -315,7 +333,7 @@ export const SetupForm: React.FC<SetupFormProps> = ({
             <div className="flex flex-col items-center justify-center py-8 text-slate-400">
               <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mb-2 opacity-20"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
               <p className="text-sm font-bold">Agrega jugadores con su nivel y posición</p>
-              <p className="text-[10px] mt-1 opacity-70 italic">Tip: Pega una lista para asignar niveles en lote</p>
+              <p className="text-[10px] mt-1 opacity-70 italic">Tip: Copia la lista del grupo: limpiamos números, viñetas y duplicados</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
