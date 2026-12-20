@@ -1,16 +1,11 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { GameMode, Player, TeamID, Position } from './types';
 import { Header } from './components/Header';
 import { SetupForm } from './components/SetupForm';
 import { TeamView } from './components/TeamView';
 
 const LOCAL_STORAGE_KEY = 'lineup-pro-state-v6';
-
-interface PlayerData {
-  name: string;
-  rating: number;
-  position: Position;
-}
+interface PlayerData { name: string; rating: number; position: Position; }
 
 const App: React.FC = () => {
   const [playersData, setPlayersData] = useState<PlayerData[]>([]);
@@ -22,205 +17,86 @@ const App: React.FC = () => {
   const [view, setView] = useState<'setup' | 'organize'>('setup');
   const [selectedPlayer, setSelectedPlayer] = useState<{ id: string; team: TeamID } | null>(null);
 
-  // Load from local storage
   useEffect(() => {
     const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed.playersData)) setPlayersData(parsed.playersData);
-        if (parsed.mode) setMode(parsed.mode);
-        if (parsed.team1Color) setTeam1Color(parsed.team1Color);
-        if (parsed.team2Color) setTeam2Color(parsed.team2Color);
-      } catch (e) {
-        console.error("Failed to load saved state", e);
-      }
-    }
+    if (!saved) return;
+    try {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed.playersData)) setPlayersData(parsed.playersData);
+      if (parsed.mode) setMode(parsed.mode);
+      if (parsed.team1Color) setTeam1Color(parsed.team1Color);
+      if (parsed.team2Color) setTeam2Color(parsed.team2Color);
+    } catch (error) { console.error('No se pudo recuperar el partido guardado', error); }
   }, []);
 
-  // Save to local storage
-  useEffect(() => {
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ playersData, mode, team1Color, team2Color }));
-  }, [playersData, mode, team1Color, team2Color]);
+  useEffect(() => { localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ playersData, mode, team1Color, team2Color })); }, [playersData, mode, team1Color, team2Color]);
 
-  const generatePlayers = (data: PlayerData[]): Player[] => {
-    return data.map((p, index) => ({
-      id: `p-${index}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      name: p.name,
-      rating: p.rating,
-      position: p.position
-    }));
-  };
-
+  const generatePlayers = (data: PlayerData[]): Player[] => data.map((p, index) => ({ id: 'p-' + index + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 9), name: p.name, rating: p.rating, position: p.position }));
   const handleStartRandom = () => {
     if (playersData.length < 2) return;
-    const players = generatePlayers(playersData);
-    
-    const groups: Record<Position, Player[]> = {
-      'POR': [], 'DEF': [], 'MED': [], 'DEL': [], 'N/A': []
-    };
-
-    players.forEach(p => groups[p.position].push(p));
-
-    const t1: Player[] = [];
-    const t2: Player[] = [];
-    let score1 = 0;
-    let score2 = 0;
-
-    const positionOrder: Position[] = ['POR', 'DEF', 'MED', 'DEL', 'N/A'];
-    
-    positionOrder.forEach(pos => {
-      const sortedGroup = groups[pos]
-        .sort(() => Math.random() - 0.5)
-        .sort((a, b) => b.rating - a.rating);
-
-      sortedGroup.forEach(player => {
-        if (score1 < score2) {
-          t1.push(player);
-          score1 += player.rating;
-        } else if (score2 < score1) {
-          t2.push(player);
-          score2 += player.rating;
-        } else {
-          if (t1.length <= t2.length) {
-            t1.push(player);
-            score1 += player.rating;
-          } else {
-            t2.push(player);
-            score2 += player.rating;
-          }
-        }
+    const groups: Record<Position, Player[]> = { POR: [], DEF: [], MED: [], DEL: [], 'N/A': [] };
+    generatePlayers(playersData).forEach(player => groups[player.position].push(player));
+    const a: Player[] = [], b: Player[] = [];
+    let scoreA = 0, scoreB = 0;
+    (['POR', 'DEF', 'MED', 'DEL', 'N/A'] as Position[]).forEach(position => {
+      groups[position].sort(() => Math.random() - .5).sort((x, y) => y.rating - x.rating).forEach(player => {
+        if (scoreA < scoreB || (scoreA === scoreB && a.length <= b.length)) { a.push(player); scoreA += player.rating; }
+        else { b.push(player); scoreB += player.rating; }
       });
     });
-
-    setTeam1(t1);
-    setTeam2(t2);
-    setView('organize');
+    setTeam1(a); setTeam2(b); setView('organize');
   };
-
   const handleStartManual = () => {
     if (playersData.length < 2) return;
-    const players = generatePlayers(playersData);
-    const mid = Math.ceil(players.length / 2);
-    setTeam1(players.slice(0, mid));
-    setTeam2(players.slice(mid));
-    setView('organize');
+    const players = generatePlayers(playersData); const middle = Math.ceil(players.length / 2);
+    setTeam1(players.slice(0, middle)); setTeam2(players.slice(middle)); setView('organize');
   };
-
-  const movePlayer = (playerId: string, from: TeamID, to: TeamID) => {
-    let movingPlayer: Player | undefined;
-
-    if (from === 'team1') {
-      movingPlayer = team1.find(p => p.id === playerId);
-      if (movingPlayer) setTeam1(prev => prev.filter(p => p.id !== playerId));
-    } else {
-      movingPlayer = team2.find(p => p.id === playerId);
-      if (movingPlayer) setTeam2(prev => prev.filter(p => p.id !== playerId));
-    }
-
-    if (!movingPlayer) return;
-
-    if (to === 'team1') setTeam1(prev => [...prev, movingPlayer!]);
-    else setTeam2(prev => [...prev, movingPlayer!]);
+  const movePlayer = (id: string, from: TeamID, to: TeamID) => {
+    const source = from === 'team1' ? team1 : team2; const player = source.find(p => p.id === id); if (!player) return;
+    if (from === 'team1') setTeam1(items => items.filter(p => p.id !== id)); else setTeam2(items => items.filter(p => p.id !== id));
+    if (to === 'team1') setTeam1(items => [...items, player]); else setTeam2(items => [...items, player]);
   };
-
-  const swapPlayers = (p1: { id: string; team: TeamID }, p2: { id: string; team: TeamID }) => {
-    const getPlayer = (id: string, team: TeamID) => {
-      if (team === 'team1') return team1.find(p => p.id === id);
-      return team2.find(p => p.id === id);
-    };
-
-    const player1 = getPlayer(p1.id, p1.team);
-    const player2 = getPlayer(p2.id, p2.team);
-
-    if (!player1 || !player2) return;
-
-    const newT1 = [...team1];
-    const newT2 = [...team2];
-
-    const removeFromTeam = (p: Player, t: TeamID) => {
-      if (t === 'team1') {
-        const idx = newT1.findIndex(x => x.id === p.id);
-        if (idx > -1) newT1.splice(idx, 1);
-      } else {
-        const idx = newT2.findIndex(x => x.id === p.id);
-        if (idx > -1) newT2.splice(idx, 1);
-      }
-    };
-
-    const addToTeam = (p: Player, t: TeamID) => {
-      if (t === 'team1') newT1.push(p);
-      else newT2.push(p);
-    };
-
-    removeFromTeam(player1, p1.team);
-    removeFromTeam(player2, p2.team);
-    addToTeam(player1, p2.team);
-    addToTeam(player2, p1.team);
-
-    setTeam1(newT1);
-    setTeam2(newT2);
+  const swapPlayers = (first: { id: string; team: TeamID }, second: { id: string; team: TeamID }) => {
+    const one = (first.team === 'team1' ? team1 : team2).find(p => p.id === first.id);
+    const two = (second.team === 'team1' ? team1 : team2).find(p => p.id === second.id);
+    if (!one || !two) return;
+    setTeam1(items => items.map(p => p.id === one.id ? two : p.id === two.id ? one : p));
+    setTeam2(items => items.map(p => p.id === one.id ? two : p.id === two.id ? one : p));
     setSelectedPlayer(null);
   };
-
-  const handlePlayerClick = (playerId: string, team: TeamID) => {
-    if (!selectedPlayer) {
-      setSelectedPlayer({ id: playerId, team });
-    } else {
-      if (selectedPlayer.id === playerId) {
-        setSelectedPlayer(null);
-      } else {
-        swapPlayers(selectedPlayer, { id: playerId, team });
-      }
-    }
+  const handlePlayerClick = (id: string, team: TeamID) => {
+    if (!selectedPlayer) setSelectedPlayer({ id, team });
+    else if (selectedPlayer.id === id) setSelectedPlayer(null);
+    else swapPlayers(selectedPlayer, { id, team });
   };
+  const handleBack = () => { setView('setup'); setSelectedPlayer(null); };
 
-  const handleBack = () => {
-    setView('setup');
-    setSelectedPlayer(null);
-  };
-
-  return (
-    <div className="min-h-screen flex flex-col">
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap'); body{background:#f4f3ed;color:#17251f;font-family:'DM Sans',sans-serif} header{background:rgba(250,249,245,.94)!important;border-bottom:1px solid #e4e6dc!important} header h1,header h2,main h1,main h2,main h3{font-family:'Space Grotesk',sans-serif;letter-spacing:-.035em} main{max-width:860px!important;padding-top:42px!important;padding-bottom:52px!important} .lineup-hero{position:relative;overflow:hidden;background:#173c30;color:#f6f5eb;border-radius:28px;padding:clamp(28px,6vw,52px);margin-bottom:26px;isolation:isolate} .lineup-hero:after{content:'';position:absolute;z-index:-1;width:270px;height:270px;right:-70px;bottom:-150px;border:1px solid rgba(209,235,104,.5);border-radius:50%;box-shadow:0 0 0 28px rgba(209,235,104,.04),0 0 0 58px rgba(209,235,104,.04)} .lineup-hero h1{font-size:clamp(2.2rem,7vw,4.2rem);line-height:.98;max-width:600px;margin:14px 0;color:#fbfaf3} .lineup-hero p{color:#cad7c8;max-width:540px;line-height:1.6;margin:0} .lineup-kicker{color:#d5eb72!important;font-size:11px;font-weight:700;letter-spacing:.16em;text-transform:uppercase} main section{background:#fffefa;border:1px solid #e6e7dc;border-radius:22px;padding:22px;box-shadow:0 8px 26px rgba(32,48,38,.045)} main section label{color:#46584e!important;letter-spacing:.09em!important} main input,main select{background:#f8f8f2!important;border:1px solid #dfe4d8!important;border-radius:14px!important} main input:focus,main select:focus{border-color:#4b795d!important;box-shadow:0 0 0 3px rgba(75,121,93,.13)!important} main button{transition:transform .18s ease,box-shadow .18s ease,background .18s ease} main button:not(:disabled):hover{transform:translateY(-1px)} footer{color:#829087!important;border-color:#e4e6dc!important} @media(max-width:640px){main{padding-left:16px!important;padding-right:16px!important;padding-top:24px!important}main section{padding:17px}.lineup-hero{border-radius:22px}}`}</style>
-      <Header />
-      
-      <main className="flex-grow container mx-auto px-4 py-6 max-w-4xl">
-        {view === 'setup' && <section className="lineup-hero"><div className="lineup-kicker">La previa empieza aquí · 01</div><h1>Que ruede<br/>el balón.</h1><p>Junta a la gente, apunta cómo juega cada uno y deja que el reparto de equipos quede listo en un momento.</p></section>}
-        {view === 'setup' ? (
-          <SetupForm 
-            playersData={playersData}
-            setPlayersData={setPlayersData}
-            mode={mode}
-            setMode={setMode}
-            onStartRandom={handleStartRandom}
-            onStartManual={handleStartManual}
-            team1Color={team1Color}
-            setTeam1Color={setTeam1Color}
-            team2Color={team2Color}
-            setTeam2Color={setTeam2Color}
-          />
-        ) : (
-          <TeamView 
-            team1={team1}
-            team2={team2}
-            mode={mode}
-            team1Color={team1Color}
-            team2Color={team2Color}
-            selectedPlayer={selectedPlayer}
-            onPlayerClick={handlePlayerClick}
-            onMovePlayer={movePlayer}
-            onBack={handleBack}
-            onShuffle={handleStartRandom}
-          />
-        )}
-      </main>
-
-      <footer className="py-4 text-center text-slate-400 text-sm border-t border-slate-100">
-        LineUp Pro &copy; {new Date().getFullYear()} — Sin fricción, solo fútbol.
-      </footer>
-    </div>
-  );
+  return <div className='matchday-shell'>
+    <style>{`@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+      :root{--ink:#131923;--paper:#f1eee5;--paper2:#e7e2d6;--lime:#d8f34a;--red:#f15b42;--line:rgba(19,25,35,.18)}
+      *{box-sizing:border-box} body{margin:0;background:var(--paper);color:var(--ink);font-family:'Manrope',sans-serif;background-image:radial-gradient(rgba(19,25,35,.12) .6px,transparent .6px);background-size:7px 7px}
+      .matchday-shell{min-height:100vh;overflow:hidden} header{height:74px;background:var(--ink)!important;color:var(--paper)!important;border:0!important;padding:0 clamp(16px,5vw,68px)!important;box-shadow:0 6px 0 var(--lime);position:relative;z-index:5} header h1,header h2{color:var(--paper)!important;font-family:'Archivo Black',sans-serif!important;letter-spacing:-.06em!important;text-transform:uppercase} header p,header span{color:#bfc7c8!important} header img{filter:grayscale(1)}
+      main{width:min(1120px,100%)!important;max-width:none!important;margin:0 auto!important;padding:clamp(28px,5vw,64px) clamp(16px,5vw,60px) 76px!important}
+      .lineup-hero{position:relative;isolation:isolate;overflow:hidden;min-height:clamp(250px,33vw,390px);display:flex;flex-direction:column;justify-content:flex-end;background:var(--red);color:var(--ink);border:2px solid var(--ink);border-radius:3px;padding:clamp(22px,5vw,58px);margin:0 0 30px;box-shadow:9px 9px 0 var(--ink);transform:rotate(-.35deg)}
+      .lineup-hero:before{content:'90′';position:absolute;z-index:-1;right:-.04em;top:-.26em;font:clamp(9rem,27vw,24rem)/.9 'Archivo Black',sans-serif;letter-spacing:-.12em;color:rgba(19,25,35,.12)}
+      .lineup-hero:after{content:'';position:absolute;z-index:-1;right:5%;top:12%;width:clamp(110px,21vw,240px);aspect-ratio:1;border:1px solid rgba(19,25,35,.45);border-radius:50%;box-shadow:0 0 0 20px rgba(19,25,35,.04),0 0 0 42px rgba(19,25,35,.04)}
+      .lineup-kicker{display:flex;align-items:center;gap:10px;font:500 11px 'DM Mono',monospace;letter-spacing:.14em;text-transform:uppercase}.lineup-kicker:before{content:'●';color:var(--lime);font-size:17px;text-shadow:1px 1px var(--ink)}
+      .lineup-hero h1{max-width:760px;margin:18px 0 12px;font:clamp(3.2rem,10vw,8.1rem)/.82 'Archivo Black',sans-serif;letter-spacing:-.085em;text-transform:uppercase}.lineup-hero h1 br{display:none}.lineup-hero p{max-width:480px;margin:0;font-size:clamp(14px,1.5vw,17px);font-weight:600;line-height:1.55}
+      main section{background:#fbfaf5;border:1.5px solid var(--ink);border-radius:3px;padding:clamp(17px,3vw,30px);box-shadow:5px 5px 0 var(--ink)}main section+section{margin-top:18px}main section label{color:var(--ink)!important;font:500 10px 'DM Mono',monospace!important;letter-spacing:.12em!important;text-transform:uppercase}
+      main section h2,main section h3{color:var(--ink)} main input,main select,main textarea{background:#fffdf7!important;border:1.5px solid var(--ink)!important;border-radius:2px!important;color:var(--ink)!important;box-shadow:3px 3px 0 var(--paper2)!important}main input:focus,main select:focus,main textarea:focus{outline:2px solid var(--red)!important;outline-offset:1px!important;box-shadow:3px 3px 0 var(--red)!important}
+      main button{border-radius:2px!important;font-weight:800!important;transition:transform .16s ease,box-shadow .16s ease,background .16s ease!important}main button:not(:disabled):hover{transform:translate(-2px,-2px)!important;box-shadow:4px 4px 0 var(--ink)!important}
+      main button[class*='bg-emerald-'],main button[class*='bg-[#176b45]']{background:var(--lime)!important;color:var(--ink)!important;border:1.5px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink)!important}main button[class*='bg-slate-900'],main button[class*='bg-slate-950']{background:var(--ink)!important;color:var(--paper)!important}
+      main input,main textarea{font-size:16px!important}main [class*='rounded-3xl']{border-radius:3px!important}main [class*='rounded-2xl']{border-radius:3px!important}main [class*='rounded-xl']{border-radius:2px!important}
+      footer{margin:0 clamp(16px,5vw,60px)!important;padding:20px 0!important;color:var(--ink)!important;border-color:var(--ink)!important;font:10px 'DM Mono',monospace!important;text-transform:uppercase;letter-spacing:.11em}
+      @media(max-width:640px){header{height:66px;padding:0 16px!important}main{padding:26px 17px 58px!important}.lineup-hero{min-height:300px;padding:25px 20px;margin:2px 4px 28px;box-shadow:6px 6px 0 var(--ink)}.lineup-hero h1{font-size:clamp(3.2rem,16vw,5.4rem);max-width:100%;line-height:.83}.lineup-hero:after{right:-20px;top:15px}main section{padding:17px!important}main button{min-height:44px}footer{margin:0 17px!important}}
+      @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+    `}</style>
+    <Header />
+    <main className='flex-grow container mx-auto px-4 py-6 max-w-4xl'>
+      {view === 'setup' && <section className='lineup-hero'><div className='lineup-kicker'>La previa empieza aquí · 01 / Matchday system</div><h1>Que ruede<br/>el balón.</h1><p>El grupo ya está hecho. Pega la lista, reparte el talento y que hable el césped.</p></section>}
+      {view === 'setup' ? <SetupForm playersData={playersData} setPlayersData={setPlayersData} mode={mode} setMode={setMode} onStartRandom={handleStartRandom} onStartManual={handleStartManual} team1Color={team1Color} setTeam1Color={setTeam1Color} team2Color={team2Color} setTeam2Color={setTeam2Color}/> : <TeamView team1={team1} team2={team2} mode={mode} team1Color={team1Color} team2Color={team2Color} selectedPlayer={selectedPlayer} onPlayerClick={handlePlayerClick} onMovePlayer={movePlayer} onBack={handleBack} onShuffle={handleStartRandom}/>}
+    </main>
+    <footer>LineUp Pro · Hecho para el partido · {new Date().getFullYear()}</footer>
+  </div>;
 };
-
 export default App;
