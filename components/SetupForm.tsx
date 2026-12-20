@@ -97,6 +97,17 @@ export const SetupForm: React.FC<SetupFormProps> = ({
     setCurrentPosition('N/A');
   };
 
+  const handleSkipBatchName = () => {
+    if (batchQueue.length <= 1) {
+      setBatchQueue([]);
+      setIsBatchMode(false);
+    } else {
+      setBatchQueue(prev => prev.slice(1));
+    }
+    setCurrentRating(3);
+    setCurrentPosition('N/A');
+  };
+
   const handleRemovePlayer = (nameToRemove: string) => {
     setPlayersData(prev => prev.filter(p => p.name !== nameToRemove));
   };
@@ -208,6 +219,13 @@ export const SetupForm: React.FC<SetupFormProps> = ({
             className="flex-grow py-4 px-6 rounded-2xl font-bold text-slate-400 border-2 border-slate-100 hover:bg-slate-50 transition-all"
           >
             Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={handleSkipBatchName}
+            className="flex-grow py-4 px-5 rounded-2xl font-bold text-slate-600 border-2 border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all"
+          >
+            No es jugador
           </button>
           <button
             onClick={handleNextInBatch}
