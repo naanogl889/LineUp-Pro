@@ -57,14 +57,14 @@ const TeamPanel: React.FC<{
         <div className="pointer-events-none absolute bottom-2 left-1/2 h-5 w-28 -translate-x-1/2 rounded-t-xl border border-b-0 border-white/30" />
         <div className="relative z-10 mb-3 flex items-center justify-between px-1 text-[9px] font-black uppercase tracking-[.2em] text-white/70"><span>ATAQUE</span><span>↟</span></div>
         <div className="relative z-10 space-y-3">
-          {groups.filter(group => group.position !== 'N/A').map(group => (
+          {(['DEL', 'MED', 'DEF', 'POR'] as Position[]).map(position => { const group = groups.find(item => item.position === position); return group ? (
             <div key={group.position}>
               <div className="mb-1.5 flex justify-center"><span className="rounded-full border border-white/25 bg-slate-950/35 px-2.5 py-1 text-[8px] font-black uppercase tracking-[.18em] text-white/90">{group.position} · {POSITION_LABEL[group.position]}</span></div>
               <div className="mx-auto grid max-w-sm grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
                 {group.players.map(player => <PlayerCard key={player.id} player={player} team={team} selected={selectedPlayer?.id === player.id} accent={accent} onClick={() => onPlayerClick(player.id, team)} onDragStart={onDragStart} />)}
               </div>
             </div>
-          ))}
+          ) : <div key={position} className="h-3 sm:h-4" />; })}
           {groups.filter(group => group.position === 'N/A').map(group => (
             <div key={group.position} className="rounded-2xl border border-dashed border-white/40 bg-slate-950/20 p-2">
               <div className="mb-2 text-center text-[8px] font-black uppercase tracking-[.18em] text-white/70">POLIVALENTES · TAMBIÉN ENTRAN AL CAMPO</div>
