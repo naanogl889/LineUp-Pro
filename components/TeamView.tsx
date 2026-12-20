@@ -1,301 +1,113 @@
-
 import React, { useState } from 'react';
 import { Player, TeamID, Position, GameMode } from '../types';
 
 interface TeamViewProps {
-  team1: Player[];
-  team2: Player[];
-  mode: GameMode;
-  team1Color?: string;
-  team2Color?: string;
+  team1: Player[]; team2: Player[]; mode: GameMode; team1Color?: string; team2Color?: string;
   selectedPlayer: { id: string; team: TeamID } | null;
   onPlayerClick: (id: string, team: TeamID) => void;
   onMovePlayer: (id: string, from: TeamID, to: TeamID) => void;
-  onBack: () => void;
-  onShuffle: () => void;
+  onBack: () => void; onShuffle: () => void;
 }
+interface PlayerItemProps { player: Player; team: TeamID; isSelected: boolean; onPlayerClick: TeamViewProps['onPlayerClick']; onDragStart: (e: React.DragEvent, id: string, from: TeamID) => void; }
 
-interface PlayerItemProps {
-  player: Player;
-  team: TeamID;
-  isSelected: boolean;
-  onPlayerClick: (id: string, team: TeamID) => void;
-  onDragStart: (e: React.DragEvent, id: string, from: TeamID) => void;
-}
+const PlayerItem: React.FC<PlayerItemProps> = ({ player, team, isSelected, onPlayerClick, onDragStart }) => (
+  <button type="button" draggable aria-pressed={isSelected}
+    aria-label={player.name + ', nivel ' + player.rating + ', ' + player.position + '. Pulsa para intercambiar'}
+    onDragStart={(e) => onDragStart(e, player.id, team)} onClick={() => onPlayerClick(player.id, team)}
+    className={'group w-full flex items-center gap-3 rounded-2xl border px-3 py-3.5 text-left transition-all sm:px-4 ' + (isSelected ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-200 shadow-sm' : 'border-slate-200 bg-white hover:border-emerald-300 hover:shadow-sm')}>
+    <span className={'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-bold ' + (isSelected ? 'bg-emerald-600 text-white' : team === 'team1' ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700')}>
+      {player.name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}
+    </span>
+    <span className="min-w-0 flex-1">
+      <span className="block truncate font-semibold text-slate-900">{player.name}</span>
+      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">{player.position === 'N/A' ? 'Sin posición' : player.position}</span>
+        <span className="text-[11px] text-slate-500">Nivel {player.rating}/5</span>
+      </span>
+    </span>
+    <span className="flex shrink-0 items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-xs font-bold text-amber-800" aria-label={'Nivel ' + player.rating}>{player.rating}<span aria-hidden="true">★</span></span>
+  </button>
+);
 
-const PlayerItem: React.FC<PlayerItemProps> = ({ player, team, isSelected, onPlayerClick, onDragStart }) => {
+const TeamPanel: React.FC<{
+  players: Player[]; team: TeamID; name: string; color: string; total: number;
+  selectedPlayer: TeamViewProps['selectedPlayer']; onPlayerClick: TeamViewProps['onPlayerClick'];
+  onDragStart: PlayerItemProps['onDragStart']; dragOver: boolean;
+  onDragOver: (e: React.DragEvent, team: TeamID) => void; onDrop: (e: React.DragEvent, team: TeamID) => void; onDragLeave: () => void;
+}> = ({ players, team, name, color, total, selectedPlayer, onPlayerClick, onDragStart, dragOver, onDragOver, onDrop, onDragLeave }) => {
+  const positions: Position[] = ['POR', 'DEF', 'MED', 'DEL', 'N/A'];
+  const counts = positions.map(position => ({ position, count: players.filter(player => player.position === position).length }));
   return (
-    <div 
-      draggable
-      onDragStart={(e) => onDragStart(e, player.id, team)}
-      onClick={() => onPlayerClick(player.id, team)}
-      className={`player-card group flex items-center justify-between p-3 rounded-xl border cursor-pointer select-none transition-all ${
-        isSelected 
-        ? 'bg-emerald-600 text-white border-emerald-400 shadow-lg scale-[1.02] animate-swap-pulse z-20' 
-        : 'bg-white text-slate-700 border-slate-100 hover:border-emerald-200 hover:shadow-sm'
-      }`}
-    >
-      <div className="flex items-center gap-3 overflow-hidden">
-        <div className={`w-2 h-2 rounded-full flex-shrink-0 ${isSelected ? 'bg-white animate-pulse' : (team === 'team1' ? 'bg-emerald-400' : 'bg-blue-400')}`} />
-        <div className="flex flex-col">
-          <span className="font-bold truncate text-sm sm:text-base leading-tight">{player.name}</span>
-          {player.position !== 'N/A' && (
-            <span className={`text-[9px] font-black uppercase tracking-tighter ${isSelected ? 'text-emerald-100' : 'text-slate-400'}`}>
-              {player.position}
-            </span>
-          )}
+    <section onDragOver={(e) => onDragOver(e, team)} onDrop={(e) => onDrop(e, team)} onDragLeave={onDragLeave} aria-label={name + ', ' + players.length + ' jugadores'}
+      className={'!p-4 sm:!p-5 rounded-3xl border-2 transition-all ' + (dragOver ? 'border-emerald-400 bg-emerald-50' : 'border-slate-200 bg-white')}>
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className={'grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-sm font-black ' + (team === 'team1' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-900 text-white')}>{team === 'team1' ? 'A' : 'B'}</span>
+          <div className="min-w-0"><h2 className="truncate text-lg font-bold text-slate-950 sm:text-xl">{name}</h2><p className="text-xs text-slate-500">Color: {color}</p></div>
         </div>
+        <div className="shrink-0 rounded-xl bg-slate-50 px-3 py-2 text-right"><div className="text-lg font-bold leading-none text-slate-900">{players.length}</div><div className="mt-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">jugadores</div></div>
       </div>
-      <div className="flex items-center gap-2">
-        {isSelected ? (
-          <div className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-emerald-100">
-            <span>Swap</span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/></svg>
-          </div>
-        ) : (
-          <>
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-slate-300 opacity-0 group-hover:opacity-100 transition-opacity"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
-            <div className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-50 text-slate-400 group-hover:bg-emerald-50 group-hover:text-emerald-600 transition-colors">
-              Swap
-            </div>
-          </>
-        )}
+      <div className="my-4 flex items-end justify-between rounded-2xl bg-slate-50 px-4 py-3">
+        <div><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Nivel total</p><p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">{total}<span className="ml-1 text-sm font-semibold text-slate-400">/ {players.length * 5}</span></p></div>
+        <span className="mb-1 rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 shadow-sm">★ {players.length ? (total / players.length).toFixed(1) : '0.0'} media</span>
       </div>
-    </div>
+      <div className="space-y-2">
+        {players.map(player => <PlayerItem key={player.id} player={player} team={team} isSelected={selectedPlayer?.id === player.id} onPlayerClick={onPlayerClick} onDragStart={onDragStart} />)}
+        {!players.length && <p className="rounded-xl border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">Arrastra aquí a un jugador</p>}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-1.5" aria-label="Jugadores por posición">
+        {counts.filter(item => item.count > 0).map(item => <span key={item.position} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-[10px] font-semibold text-slate-600">{item.position === 'N/A' ? 'Sin posición' : item.position} <span className="text-slate-400">{item.count}</span></span>)}
+        {!players.length && <span className="text-[10px] text-slate-400">Sin jugadores asignados</span>}
+      </div>
+    </section>
   );
 };
 
-const TeamStatsSummary: React.FC<{ players: Player[], colorClass: string, label: string }> = ({ players, colorClass, label }) => {
-  const totalStars = players.reduce((acc, p) => acc + p.rating, 0);
-  const posCounts = players.reduce((acc, p) => {
-    acc[p.position] = (acc[p.position] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
-
-  const positions: Position[] = ['POR', 'DEF', 'MED', 'DEL'];
-
-  return (
-    <div className={`mt-4 p-4 rounded-2xl bg-white/80 border border-white flex flex-col gap-3 shadow-inner`}>
-      <div className="flex justify-between items-center border-b border-slate-100 pb-2">
-        <span className="text-[10px] font-black uppercase text-slate-400 tracking-widest">Balance {label}</span>
-        <div className="flex items-center gap-1">
-          <span className={`text-base font-black ${colorClass}`}>{totalStars}</span>
-          <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className={colorClass}><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-        </div>
-      </div>
-      <div className="grid grid-cols-4 gap-2">
-        {positions.map(pos => (
-          <div key={pos} className={`flex flex-col items-center justify-center p-1.5 rounded-xl bg-slate-50 border border-slate-100 transition-all ${posCounts[pos] ? 'opacity-100' : 'opacity-40'}`}>
-            <span className="text-[8px] font-black text-slate-400 uppercase">{pos}</span>
-            <span className="text-xs font-black text-slate-700">{posCounts[pos] || 0}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-export const TeamView: React.FC<TeamViewProps> = ({
-  team1,
-  team2,
-  mode,
-  team1Color,
-  team2Color,
-  selectedPlayer,
-  onPlayerClick,
-  onMovePlayer,
-  onBack,
-  onShuffle
-}) => {
+export const TeamView: React.FC<TeamViewProps> = ({ team1, team2, mode, team1Color, team2Color, selectedPlayer, onPlayerClick, onMovePlayer, onBack, onShuffle }) => {
   const [copying, setCopying] = useState(false);
   const [dragOverTeam, setDragOverTeam] = useState<TeamID | null>(null);
-
-  const handleCopy = () => {
-    const totalStarsT1 = team1.reduce((acc, p) => acc + p.rating, 0);
-    const totalStarsT2 = team2.reduce((acc, p) => acc + p.rating, 0);
-
-    const formatTeamList = (team: Player[]) => 
-      team.map((p, i) => `${i + 1}. ${p.name} [${p.position === 'N/A' ? '–' : p.position}]`).join('\n');
-
-    const labelT1 = team1Color ? `EQUIPO ${team1Color.toUpperCase()}` : 'EQUIPO A';
-    const labelT2 = team2Color ? `EQUIPO ${team2Color.toUpperCase()}` : 'EQUIPO B';
-
-    const text = `📍 *PARTIDO CONFIRMADO*
-━━━━━━━━━━━━━━━━━━━━━━
-⚽ *Modalidad:* Fútbol ${mode}
-
- *${labelT1}* 
-──────────────────────
-${formatTeamList(team1)}
-📊 *Potencia total:* ${totalStarsT1} ★
-
- *${labelT2}* 
-──────────────────────
-${formatTeamList(team2)}
-📊 *Potencia total:* ${totalStarsT2} ★
-
-Organizado con *LineUp Pro* 🚀
-_Planifica rápido, juega mejor._`;
-    
-    navigator.clipboard.writeText(text);
-    setCopying(true);
-    setTimeout(() => setCopying(false), 2000);
+  const total1 = team1.reduce((sum, player) => sum + player.rating, 0);
+  const total2 = team2.reduce((sum, player) => sum + player.rating, 0);
+  const difference = Math.abs(total1 - total2);
+  const allStars = total1 + total2 || 1;
+  const shareText = () => {
+    const list = (players: Player[]) => players.map((player, index) => String(index + 1) + '. ' + player.name + ' · ' + (player.position === 'N/A' ? 'Sin posición' : player.position) + ' · nivel ' + player.rating + '/5').join('\n');
+    return '⚽ EQUIPOS DEL PARTIDO · FÚTBOL ' + mode + '\n\n🟢 ' + (team1Color || 'Equipo A') + ' (' + team1.length + ')\n' + list(team1) + '\n\n⚫ ' + (team2Color || 'Equipo B') + ' (' + team2.length + ')\n' + list(team2) + '\n\nEquilibrio: ' + total1 + ' – ' + total2 + ' puntos\nCreado con LineUp Pro';
   };
-
-  const onDragStart = (e: React.DragEvent, id: string, from: TeamID) => {
-    e.dataTransfer.setData('playerId', id);
-    e.dataTransfer.setData('fromTeam', from);
-    e.dataTransfer.effectAllowed = 'move';
+  const handleCopy = async () => {
+    try { await navigator.clipboard.writeText(shareText()); setCopying(true); window.setTimeout(() => setCopying(false), 1800); }
+    catch (error) { console.error('No se pudo copiar la alineación', error); }
   };
-
-  const onDragOver = (e: React.DragEvent, team: TeamID) => {
-    e.preventDefault();
-    setDragOverTeam(team);
-  };
-
-  const onDrop = (e: React.DragEvent, toTeam: TeamID) => {
-    e.preventDefault();
-    setDragOverTeam(null);
-    const playerId = e.dataTransfer.getData('playerId');
-    const fromTeam = e.dataTransfer.getData('fromTeam') as TeamID;
-
-    if (fromTeam !== toTeam) {
-      onMovePlayer(playerId, fromTeam, toTeam);
-    }
-  };
+  const handleShare = () => window.open('https://wa.me/?text=' + encodeURIComponent(shareText()), '_blank', 'noopener,noreferrer');
+  const balanceLabel = difference <= 2 ? 'Muy igualados' : difference <= 5 ? 'Partido parejo' : 'Hay margen para ajustar';
+  const balanceText = difference <= 2 ? 'La diferencia es mínima' : difference <= 5 ? 'Una pequeña diferencia de nivel' : 'Prueba a intercambiar jugadores para acercar los niveles';
+  const onDragStart = (event: React.DragEvent, id: string, from: TeamID) => { event.dataTransfer.setData('playerId', id); event.dataTransfer.setData('fromTeam', from); event.dataTransfer.effectAllowed = 'move'; };
+  const onDragOver = (event: React.DragEvent, team: TeamID) => { event.preventDefault(); setDragOverTeam(team); };
+  const onDrop = (event: React.DragEvent, toTeam: TeamID) => { event.preventDefault(); setDragOverTeam(null); const playerId = event.dataTransfer.getData('playerId'); const fromTeam = event.dataTransfer.getData('fromTeam') as TeamID; if (playerId && fromTeam && fromTeam !== toTeam) onMovePlayer(playerId, fromTeam, toTeam); };
 
   return (
-    <div className="space-y-6 animate-in fade-in zoom-in-95 duration-300">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-100 shadow-sm sticky top-2 z-30">
-        <button 
-          onClick={onBack}
-          className="flex items-center gap-1.5 text-sm font-bold text-slate-500 hover:text-slate-800 transition-colors px-3 py-2 rounded-xl hover:bg-slate-50"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
-          Atrás
-        </button>
-        
-        <div className="flex gap-2">
-          <button 
-            onClick={onShuffle}
-            className="flex items-center gap-1.5 text-sm font-bold text-emerald-600 hover:bg-emerald-50 px-3 py-2 rounded-xl transition-all"
-            title="Equilibrar de nuevo"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>
-            <span className="hidden sm:inline">Re-equilibrar</span>
-          </button>
-          
-          <button 
-            onClick={handleCopy}
-            className={`flex items-center gap-1.5 text-sm font-bold px-4 py-2 rounded-xl transition-all shadow-sm active:scale-95 ${
-              copying ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-white hover:bg-slate-900'
-            }`}
-          >
-            {copying ? (
-              <>
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-                ¡Hecho!
-              </>
-            ) : (
-              <>
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
-                Copiar
-              </>
-            )}
-          </button>
+    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-3 duration-300">
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <button type="button" onClick={onBack} className="mb-5 inline-flex items-center gap-2 rounded-xl px-2 py-1.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 hover:text-slate-950"><span aria-hidden="true">←</span>Volver a la lista</button>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-700">Reparto listo · Fútbol {mode}</p><h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Que empiece el partido.</h1><p className="mt-2 text-sm text-slate-600">Toca dos jugadores para intercambiarlos o arrástralos entre equipos.</p></div>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <button type="button" onClick={onShuffle} className="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-semibold text-emerald-800 transition hover:bg-emerald-100"><span aria-hidden="true">⟳</span><span>Reequilibrar</span></button>
+            <button type="button" onClick={handleCopy} className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"><span aria-hidden="true">{copying ? '✓' : '▣'}</span><span>{copying ? 'Copiado' : 'Copiar'}</span></button>
+            <button type="button" onClick={handleShare} className="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-[#176b45] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#12583a] sm:col-span-1"><span aria-hidden="true">↗</span><span>Enviar por WhatsApp</span></button>
+          </div>
         </div>
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Team 1 */}
-        <div 
-          onDragOver={(e) => onDragOver(e, 'team1')}
-          onDrop={(e) => onDrop(e, 'team1')}
-          onDragLeave={() => setDragOverTeam(null)}
-          className={`bg-emerald-50/40 rounded-3xl p-5 border-2 transition-all flex flex-col gap-4 ${
-            dragOverTeam === 'team1' ? 'border-emerald-400 bg-emerald-100/60 scale-[1.01]' : 'border-emerald-100'
-          }`}
-        >
-          <div className="flex justify-between items-center border-b border-emerald-100 pb-3 mb-1">
-            <h3 className="font-extrabold text-emerald-800 text-xl tracking-tight uppercase italic truncate max-w-[150px]">
-              {team1Color ? `Equipo ${team1Color}` : 'Equipo A'}
-            </h3>
-            <span className="bg-emerald-600 text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">
-              {team1.length} Jugadores
-            </span>
-          </div>
-          <div className="space-y-2 min-h-[200px]">
-            {team1.map(p => (
-              <PlayerItem 
-                key={p.id} 
-                player={p} 
-                team="team1" 
-                isSelected={selectedPlayer?.id === p.id}
-                onPlayerClick={onPlayerClick}
-                onDragStart={onDragStart}
-              />
-            ))}
-          </div>
-          <TeamStatsSummary players={team1} colorClass="text-emerald-700" label={team1Color || "Equipo A"} />
-        </div>
-
-        {/* Team 2 */}
-        <div 
-          onDragOver={(e) => onDragOver(e, 'team2')}
-          onDrop={(e) => onDrop(e, 'team2')}
-          onDragLeave={() => setDragOverTeam(null)}
-          className={`bg-blue-50/40 rounded-3xl p-5 border-2 transition-all flex flex-col gap-4 ${
-            dragOverTeam === 'team2' ? 'border-blue-400 bg-blue-100/60 scale-[1.01]' : 'border-blue-100'
-          }`}
-        >
-          <div className="flex justify-between items-center border-b border-blue-100 pb-3 mb-1">
-            <h3 className="font-extrabold text-blue-800 text-xl tracking-tight uppercase italic truncate max-w-[150px]">
-              {team2Color ? `Equipo ${team2Color}` : 'Equipo B'}
-            </h3>
-            <span className="bg-blue-600 text-white px-3 py-1 rounded-full text-xs font-bold shadow-sm">
-              {team2.length} Jugadores
-            </span>
-          </div>
-          <div className="space-y-2 min-h-[200px]">
-            {team2.map(p => (
-              <PlayerItem 
-                key={p.id} 
-                player={p} 
-                team="team2" 
-                isSelected={selectedPlayer?.id === p.id}
-                onPlayerClick={onPlayerClick}
-                onDragStart={onDragStart}
-              />
-            ))}
-          </div>
-          <TeamStatsSummary players={team2} colorClass="text-blue-700" label={team2Color || "Equipo B"} />
-        </div>
+      <section aria-label="Equilibrio del partido" className="!p-4 sm:!p-5 rounded-3xl border border-emerald-100 bg-emerald-50/70 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-widest text-emerald-800">Equilibrio del partido</p><h2 className="mt-1 text-lg font-bold text-slate-950">{balanceLabel}</h2><p className="text-xs text-slate-600">{balanceText}</p></div><div className="rounded-2xl border border-white bg-white px-4 py-2 text-center shadow-sm"><span className="text-lg font-bold text-slate-900">{difference}</span><span className="ml-1 text-xs text-slate-500">puntos de diferencia</span></div></div>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-white" role="meter" aria-label="Balance de nivel entre equipos" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((total1 / allStars) * 100)}><div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-lime-400 transition-all duration-500" style={{ width: Math.round((total1 / allStars) * 100) + '%' }} /></div>
+        <div className="mt-1 flex justify-between text-[10px] font-semibold text-slate-500"><span>{team1Color || 'Equipo A'} · {total1}</span><span>{team2Color || 'Equipo B'} · {total2}</span></div>
+      </section>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+        <TeamPanel players={team1} team="team1" name={team1Color ? 'Equipo ' + team1Color : 'Equipo A'} color={team1Color || 'blanca'} total={total1} selectedPlayer={selectedPlayer} onPlayerClick={onPlayerClick} onDragStart={onDragStart} dragOver={dragOverTeam === 'team1'} onDragOver={onDragOver} onDrop={onDrop} onDragLeave={() => setDragOverTeam(null)} />
+        <TeamPanel players={team2} team="team2" name={team2Color ? 'Equipo ' + team2Color : 'Equipo B'} color={team2Color || 'negra'} total={total2} selectedPlayer={selectedPlayer} onPlayerClick={onPlayerClick} onDragStart={onDragStart} dragOver={dragOverTeam === 'team2'} onDragOver={onDragOver} onDrop={onDrop} onDragLeave={() => setDragOverTeam(null)} />
       </div>
-
-      {selectedPlayer && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-4 z-50 border border-slate-700 animate-in slide-in-from-bottom-8">
-          <div className="flex flex-col">
-            <span className="text-[10px] uppercase font-black text-emerald-400 tracking-widest leading-none mb-1 animate-pulse">Modo Intercambio</span>
-            <span className="text-sm font-semibold whitespace-nowrap">Toca el segundo jugador para cambiar</span>
-          </div>
-          <div className="h-8 w-[1px] bg-white/20" />
-          <button 
-            onClick={() => onPlayerClick(selectedPlayer.id, selectedPlayer.team)}
-            className="p-2 hover:bg-white/10 rounded-full transition-colors text-slate-400 hover:text-white"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-          </button>
-        </div>
-      )}
-
-      <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-4 flex gap-3 items-start sm:items-center">
-        <div className="bg-emerald-200 text-emerald-700 p-2 rounded-xl flex-shrink-0">
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-        </div>
-        <p className="text-xs sm:text-sm text-emerald-800 leading-snug">
-          <strong>Intercambio Directo:</strong> Toca un jugador y luego otro para intercambiarlos al instante. Las <strong>estrellas totales</strong> y el <strong>conteo por posición</strong> se recalculan para que el partido sea lo más justo posible.
-        </p>
-      </div>
+      {selectedPlayer && <div className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-lg items-center gap-3 rounded-2xl border border-emerald-800 bg-slate-950 px-4 py-3 text-white shadow-2xl sm:inset-x-auto sm:bottom-5"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500 font-bold">⇄</span><p className="min-w-0 flex-1 truncate text-xs leading-snug sm:text-sm"><strong>{selectedPlayer.team === 'team1' ? team1.find(player => player.id === selectedPlayer.id)?.name : team2.find(player => player.id === selectedPlayer.id)?.name}</strong><br/><span className="text-slate-300">Elige el segundo jugador para intercambiar</span></p><button type="button" aria-label="Cancelar intercambio" onClick={() => onPlayerClick(selectedPlayer.id, selectedPlayer.team)} className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-slate-300 hover:bg-white/10 hover:text-white">✕</button></div>}
     </div>
   );
 };
