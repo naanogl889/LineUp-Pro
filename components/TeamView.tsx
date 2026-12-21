@@ -28,18 +28,25 @@ const chooseGoalkeeper = (players: Player[]) => {
   return [...(flexible.length ? flexible : players)].sort((a, b) => a.rating - b.rating)[0];
 };
 
-const PlayerCard: React.FC<{ player: Player; team: TeamID; selected: boolean; accent: string; onClick: () => void; onDragStart: DragStart; goalkeeper?: boolean }> = ({ player, team, selected, accent, onClick, onDragStart, goalkeeper }) => (
-  <button type="button" draggable aria-pressed={selected}
-    aria-label={player.name + (goalkeeper ? ', portero' : ', ' + POSITION_LABEL[player.position]) + ', nivel ' + player.rating + '. Pulsa para intercambiar'}
-    onDragStart={(event) => onDragStart(event, player.id, team)} onClick={onClick}
-    style={{ minHeight: 34, height: 34, borderColor: selected ? '#ffffff' : accent, borderRadius: 9, background: selected ? '#ffffff' : '#0b1524', color: selected ? '#07111d' : '#ffffff' }}
-    className="relative flex w-full min-w-0 items-center gap-1 overflow-hidden border px-1 text-left shadow-sm transition active:scale-95">
-    <span aria-hidden="true" className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-full text-[8px] font-black text-[#07111d]" style={{ background: accent }}>{initials(player.name)}</span>
-    <span className="min-w-0 flex-1 truncate text-[9px] font-extrabold leading-tight">{player.name}</span>
-    <span className="shrink-0 rounded px-1 text-[8px] font-black" style={{ color: selected ? '#07111d' : accent }}>{player.rating}★</span>
-    {goalkeeper && <span className="absolute right-0 top-0 rounded-bl bg-white/15 px-1 text-[6px] font-black uppercase tracking-wide">POR</span>}
-  </button>
-);
+const PlayerCard: React.FC<{ player: Player; team: TeamID; selected: boolean; accent: string; onClick: () => void; onDragStart: DragStart; goalkeeper?: boolean }> = ({ player, team, selected, accent, onClick, onDragStart, goalkeeper }) => {
+  const shirtStroke = accent === '#e5eef7' ? '#354052' : '#09111b';
+  const stars = '★'.repeat(player.rating) + '☆'.repeat(Math.max(0, 5 - player.rating));
+  const position = goalkeeper ? 'POR' : player.position;
+  return (
+    <button type="button" draggable aria-pressed={selected}
+      aria-label={player.name + ', ' + POSITION_LABEL[position] + ', ' + player.rating + ' de 5 estrellas. Pulsa para intercambiar'}
+      onDragStart={(event) => onDragStart(event, player.id, team)} onClick={onClick}
+      style={{ minHeight: 60, height: 60, width: 'calc((100vw - 40px) / 4)', maxWidth: 90, minWidth: 56, borderColor: selected ? '#ffffff' : accent, borderRadius: 10, background: selected ? '#ffffff' : '#0b1524', color: selected ? '#07111d' : '#ffffff' }}
+      className="relative flex shrink-0 flex-col items-center justify-between overflow-hidden border px-1 py-1 text-center shadow-sm transition active:scale-95">
+      <span className="flex w-full min-w-0 items-center justify-center gap-1">
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" style={{ fill: accent, stroke: shirtStroke, strokeWidth: 1.2, strokeLinejoin: 'round' }}><path d="M8 3 10 1.8h4L16 3l4 2.2-2 4-2-1.1V21H8V8.1L6 9.2l-2-4L8 3Z" /></svg>
+        <span className="min-w-0 truncate text-[9px] font-extrabold leading-tight">{player.name}</span>
+      </span>
+      <span className="w-full truncate text-[7px] font-black uppercase tracking-[.12em]" style={{ color: selected ? '#223047' : accent }}>{position}</span>
+      <span aria-label={player.rating + ' de 5 estrellas'} className="whitespace-nowrap text-[9px] leading-none tracking-[.04em]" style={{ color: selected ? '#182334' : accent }}>{stars}</span>
+    </button>
+  );
+};
 
 const TeamHalf: React.FC<{
   players: Player[]; team: TeamID; name: string; color: string; mode: GameMode; reverse: boolean;
@@ -55,21 +62,21 @@ const TeamHalf: React.FC<{
   const shownRows = reverse ? [...rows].reverse() : rows;
   const goalkeeperCard = goalkeeper ? <PlayerCard key={goalkeeper.id} player={goalkeeper} team={team} selected={selectedPlayer?.id === goalkeeper.id} accent={accent} goalkeeper onClick={() => onPlayerClick(goalkeeper.id, team)} onDragStart={onDragStart} /> : null;
   const rowCards = shownRows.map((row, rowIndex) => row.length ? (
-    <div key={rowIndex} className="mx-auto grid w-full max-w-[390px] gap-1" style={{ gridTemplateColumns: 'repeat(' + Math.min(row.length, 4) + ', minmax(0, 1fr))' }}>
+    <div key={rowIndex} className="mx-auto flex w-full max-w-[390px] justify-center gap-1">
       {row.map(player => <PlayerCard key={player.id} player={player} team={team} selected={selectedPlayer?.id === player.id} accent={accent} onClick={() => onPlayerClick(player.id, team)} onDragStart={onDragStart} />)}
     </div>
   ) : null);
   const formationText = formation.join('–') + ' + POR';
+  const teamRating = players.length ? (total / players.length).toFixed(1) : '0.0';
   return (
     <div aria-label={name + ', ' + players.length + ' jugadores'} onDragOver={(event) => onDragOver(event, team)} onDrop={(event) => onDrop(event, team)} onDragLeave={onDragLeave}
       style={{ minHeight: '50%', background: dragOver ? 'rgba(200,255,86,.12)' : 'transparent' }} className="relative flex flex-col justify-center gap-1.5 px-2 py-2 transition-colors">
-      <div className="relative z-10 flex min-h-6 items-center justify-between gap-2">
+      <div className="relative z-10 flex min-h-8 items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md text-[9px] font-black text-[#07111d]" style={{ background: accent }}>{team === 'team1' ? 'A' : 'B'}</span>
-          <span className="truncate text-[10px] font-black uppercase tracking-wide text-white">{name}</span>
-          <span className="truncate text-[8px] font-bold text-white/60">{players.length} jugadores</span>
+          <div className="min-w-0"><div className="truncate text-[10px] font-black uppercase tracking-wide text-white">{name} <span className="text-[8px] font-bold text-white/60">· {players.length}</span></div><div className="text-[7px] font-bold text-white/55">{formationText}</div></div>
         </div>
-        <span className="shrink-0 text-[8px] font-bold text-white/65">{formationText} · {total}</span>
+        <div className="shrink-0 text-right leading-tight"><div className="text-[7px] font-bold uppercase tracking-wide text-white/55">RATING · ESTRELLAS</div><div className="text-[10px] font-black text-white">{teamRating} <span style={{ color: accent }}>· {total}★</span></div></div>
       </div>
       <div className="relative z-10 flex flex-col gap-1.5">
         {reverse && rowCards}
