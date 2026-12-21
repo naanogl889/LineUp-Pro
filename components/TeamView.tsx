@@ -29,20 +29,22 @@ const chooseGoalkeeper = (players: Player[]) => {
 };
 
 const PlayerCard: React.FC<{ player: Player; team: TeamID; selected: boolean; accent: string; onClick: () => void; onDragStart: DragStart; goalkeeper?: boolean }> = ({ player, team, selected, accent, onClick, onDragStart, goalkeeper }) => {
-  const shirtStroke = accent === '#e5eef7' ? '#354052' : '#09111b';
+  const shirtFill = accent === '#94a3b8' ? '#171c26' : accent;
+  const shirtStroke = accent === '#e5eef7' ? '#354052' : accent === '#94a3b8' ? '#e2e8f0' : '#09111b';
   const stars = '★'.repeat(player.rating) + '☆'.repeat(Math.max(0, 5 - player.rating));
   const position = goalkeeper ? 'POR' : player.position;
+  const positionLabel = player.position === 'N/A' && !goalkeeper ? 'SIN POSICIÓN' : position;
   return (
     <button type="button" draggable aria-pressed={selected}
-      aria-label={player.name + ', ' + POSITION_LABEL[position] + ', ' + player.rating + ' de 5 estrellas. Pulsa para intercambiar'}
+      aria-label={player.name + ', ' + (goalkeeper ? 'Portería' : POSITION_LABEL[player.position]) + ', ' + player.rating + ' de 5 estrellas. Pulsa para intercambiar'}
       onDragStart={(event) => onDragStart(event, player.id, team)} onClick={onClick}
       style={{ minHeight: 60, height: 60, width: 'calc((100vw - 40px) / 4)', maxWidth: 90, minWidth: 56, borderColor: selected ? '#ffffff' : accent, borderRadius: 10, background: selected ? '#ffffff' : '#0b1524', color: selected ? '#07111d' : '#ffffff' }}
       className="relative flex shrink-0 flex-col items-center justify-between overflow-hidden border px-1 py-1 text-center shadow-sm transition active:scale-95">
       <span className="flex w-full min-w-0 items-center justify-center gap-1">
-        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" style={{ fill: accent, stroke: shirtStroke, strokeWidth: 1.2, strokeLinejoin: 'round' }}><path d="M8 3 10 1.8h4L16 3l4 2.2-2 4-2-1.1V21H8V8.1L6 9.2l-2-4L8 3Z" /></svg>
+        <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" style={{ fill: shirtFill, stroke: shirtStroke, strokeWidth: 1.2, strokeLinejoin: 'round' }}><path d="M8 3 10 1.8h4L16 3l4 2.2-2 4-2-1.1V21H8V8.1L6 9.2l-2-4L8 3Z" /></svg>
         <span className="min-w-0 truncate text-[9px] font-extrabold leading-tight">{player.name}</span>
       </span>
-      <span className="w-full truncate text-[7px] font-black uppercase tracking-[.12em]" style={{ color: selected ? '#223047' : accent }}>{position}</span>
+      <span className="w-full truncate text-[7px] font-black uppercase tracking-[.12em]" style={{ color: selected ? '#223047' : accent }}>{positionLabel}</span>
       <span aria-label={player.rating + ' de 5 estrellas'} className="whitespace-nowrap text-[9px] leading-none tracking-[.04em]" style={{ color: selected ? '#182334' : accent }}>{stars}</span>
     </button>
   );
