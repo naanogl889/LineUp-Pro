@@ -38,50 +38,6 @@ const App: React.FC = () => {
     return ['DEF', 'DEF', 'DEL', 'DEL']; // Fútbol 5: 2-2
   };
 
-  const arrangeTeamForFormation = (team: Player[], targetMode: GameMode): Player[] => {
-    if (team.length <= 1) return [...team];
-    const pool = [...team];
-
-    // Pick goalkeeper for slot 0 (prefer explicit POR, then N/A, then lowest rating)
-    let gkIndex = pool.findIndex(p => p.position === 'POR');
-    if (gkIndex === -1) {
-      let bestRating = Infinity;
-      pool.forEach((p, idx) => {
-        const isFlex = p.position === 'N/A';
-        const score = p.rating + (isFlex ? 0 : 10);
-        if (score < bestRating) {
-          bestRating = score;
-          gkIndex = idx;
-        }
-      });
-    }
-    const ordered: Player[] = [pool.splice(gkIndex, 1)[0]];
-
-    const roles = getOutfieldRoles(targetMode);
-    const preferenceOrder: Record<'DEF' | 'MED' | 'DEL', Position[]> = {
-      DEF: ['DEF', 'MED', 'N/A', 'POR', 'DEL'],
-      MED: ['MED', 'N/A', 'DEF', 'DEL', 'POR'],
-      DEL: ['DEL', 'MED', 'N/A', 'DEF', 'POR'],
-    };
-
-    for (let i = 0; i < roles.length && pool.length > 0; i++) {
-      const targetRole = roles[i];
-      const prefs = preferenceOrder[targetRole];
-      let pickedIdx = -1;
-      for (const pref of prefs) {
-        const found = pool.findIndex(p => p.position === pref);
-        if (found !== -1) {
-          pickedIdx = found;
-          break;
-        }
-      }
-      ordered.push(pool.splice(pickedIdx === -1 ? 0 : pickedIdx, 1)[0]);
-    }
-
-    // Any extra players (substitutes beyond fixed formation) go to the end
-    return [...ordered, ...pool];
-  };
-
   const shuffleArray = <T,>(items: T[]): T[] => {
     const arr = [...items];
     for (let i = arr.length - 1; i > 0; i--) {
@@ -89,6 +45,90 @@ const App: React.FC = () => {
       [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
+  };
+
+  const arrangeTeamForFormation = (team: Player[], targetMode: GameMode): Player[] => {
+    if (team.length <= 1) return [...team];
+    const pool = [...team];
+
+    // 1. Goalkeeper slot (slot 0): highest-rated natural POR; otherwise lowest-rated N/A or player overall
+    let gkIndex = -1;
+    const explicitKeepers = pool
+      .map((p, idx) => ({ p, idx }))
+      .filter(({ p }) => p.position === 'POR')
+      .sort((x, y) => y.p.rating - x.p.rating);
+
+    if (explicitKeepers.length > 0) {
+      gkIndex = explicitKeepers[0].idx;
+    } else {
+      let bestScore = Infinity;
+      pool.forEach((p, idx) => {
+        const score = p.rating + (p.position === 'N/A' ? 0 : 10);
+        if (score < bestScore) {
+          bestScore = score;
+          gkIndex = idx;
+        }
+      });
+    }
+    const gk = pool.splice(gkIndex, 1)[0];
+
+    // 2. Fixed outfield slots matching the mode's formation (2-2, 3-2-1, 4-3-3)
+    const allRoles = getOutfieldRoles(targetMode);
+    const activeRoles = allRoles.slice(0, Math.min(allRoles.length, pool.length));
+    const slotAssignments: Array<Player | null> = new Array(activeRoles.length).fill(null);
+
+    // Sort remaining players by highest individual rating first (random tie-break for fresh shuffles)
+    const rankedCandidates = shuffleArray(pool).sort((a, b) => b.rating - a.rating);
+    const unassigned: Player[] = [];
+
+    // Pass 1: exact natural position match — highest-rated players ALWAYS get their preferred slot first
+    for (const player of rankedCandidates) {
+      if (player.position === 'DEF' || player.position === 'MED' || player.position === 'DEL') {
+        const freeSlotIdx = activeRoles.findIndex(
+          (role, idx) => role === player.position && slotAssignments[idx] === null
+        );
+        if (freeSlotIdx !== -1) {
+          slotAssignments[freeSlotIdx] = player;
+          continue;
+        }
+      }
+      unassigned.push(player);
+    }
+
+    // Pass 2: fallback placement (still highest-rated first) into closest available open slot
+    const fallbackOrder: Record<Position, Array<'DEF' | 'MED' | 'DEL'>> = {
+      MED: ['DEL', 'DEF'],
+      DEL: ['MED', 'DEF'],
+      DEF: ['MED', 'DEL'],
+      'N/A': ['MED', 'DEF', 'DEL'],
+      POR: ['DEF', 'MED', 'DEL'],
+    };
+
+    const bench: Player[] = [];
+    for (const player of unassigned) {
+      const prefs = fallbackOrder[player.position] ?? ['MED', 'DEF', 'DEL'];
+      let placedIdx = -1;
+      for (const prefRole of prefs) {
+        const candidateIdx = activeRoles.findIndex(
+          (role, idx) => role === prefRole && slotAssignments[idx] === null
+        );
+        if (candidateIdx !== -1) {
+          placedIdx = candidateIdx;
+          break;
+        }
+      }
+      if (placedIdx === -1) {
+        placedIdx = slotAssignments.findIndex(slot => slot === null);
+      }
+      if (placedIdx !== -1) {
+        slotAssignments[placedIdx] = player;
+      } else {
+        bench.push(player);
+      }
+    }
+
+    const filledSlots = slotAssignments.filter((p): p is Player => p !== null);
+    return [gk, ...filledSlots, ...bench];
   };
 
   const computePosPenalty = (a: Player[], b: Player[]): number => {
