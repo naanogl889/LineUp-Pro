@@ -1,0 +1,17 @@
+{
+  "name": "LineUp Pro",
+  "short_name": "LineUp Pro",
+  "description": "Crea equipos equilibrados y organiza tu partido.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#07131f",
+  "theme_color": "#07131f",
+  "icons": [
+    {
+      "src": "/lineup-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
